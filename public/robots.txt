@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Allow: /guides
+Allow: /guides/
+Allow: /about
+Allow: /contact
+Allow: /privacy-policy
+Allow: /terms
+Allow: /cookie-policy
+Allow: /disclaimer
+Disallow: /api/
+
+Sitemap: https://[YOUR-DOMAIN]/sitemap.xml

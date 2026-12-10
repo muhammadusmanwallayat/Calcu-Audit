@@ -1,0 +1,187 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return hasVerifiedEmail() && request.auth.token.email == 'muw6634@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    // 1. Private User Profile (/users/{userId})
+    function isValidUserProfileCreate(userId) {
+      let d = request.resource.data;
+      return d.keys().hasAll(['ownerId', 'displayName', 'email', 'defaultCurrency', 'planTier', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['ownerId', 'displayName', 'email', 'photoURL', 'defaultCurrency', 'planTier', 'createdAt', 'updatedAt'])
+        && d.ownerId == request.auth.uid
+        && d.ownerId == userId
+        && isValidString(d.displayName, 1, 120)
+        && isValidString(d.email, 3, 254)
+        && (!('photoURL' in d) || isValidString(d.photoURL, 0, 500))
+        && isValidString(d.defaultCurrency, 3, 3)
+        && d.planTier == 'Free'
+        && d.createdAt == request.time
+        && d.updatedAt == request.time;
+    }
+
+    function isValidUserProfileUpdate(userId) {
+      let d = request.resource.data;
+      let old = resource.data;
+      return d.keys().hasAll(['ownerId', 'displayName', 'email', 'defaultCurrency', 'planTier', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['ownerId', 'displayName', 'email', 'photoURL', 'defaultCurrency', 'planTier', 'createdAt', 'updatedAt'])
+        && d.ownerId == old.ownerId
+        && d.ownerId == userId
+        && d.createdAt == old.createdAt
+        && d.planTier == old.planTier
+        && isValidString(d.displayName, 1, 120)
+        && isValidString(d.email, 3, 254)
+        && (!('photoURL' in d) || isValidString(d.photoURL, 0, 500))
+        && isValidString(d.defaultCurrency, 3, 3)
+        && d.updatedAt == request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && hasVerifiedEmail() && request.auth.uid == userId && isValidUserProfileCreate(userId);
+      allow update: if isValidId(userId) && hasVerifiedEmail() && request.auth.uid == userId && isValidUserProfileUpdate(userId);
+      allow delete: if isValidId(userId) && hasVerifiedEmail() && (request.auth.uid == userId || isAdmin());
+    }
+
+    // 2. Saved Calculations (/savedCalculations/{calcId})
+    function isValidSavedCalculationCreate() {
+      let d = request.resource.data;
+      return d.keys().hasAll(['ownerId', 'calculatorId', 'calculatorName', 'currency', 'primaryLabel', 'primaryValue', 'createdAt'])
+        && d.keys().hasOnly(['ownerId', 'calculatorId', 'calculatorName', 'currency', 'primaryLabel', 'primaryValue', 'summary', 'createdAt'])
+        && d.ownerId == request.auth.uid
+        && isValidString(d.calculatorId, 1, 80)
+        && isValidString(d.calculatorName, 1, 120)
+        && isValidString(d.currency, 3, 3)
+        && isValidString(d.primaryLabel, 1, 120)
+        && isValidString(d.primaryValue, 1, 120)
+        && (!('summary' in d) || isValidString(d.summary, 0, 1200))
+        && d.createdAt == request.time;
+    }
+
+    match /savedCalculations/{calcId} {
+      allow get: if isValidId(calcId) && (isOwner(resource.data.ownerId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(calcId) && hasVerifiedEmail() && isValidSavedCalculationCreate();
+      allow update: if false;
+      allow delete: if isValidId(calcId) && hasVerifiedEmail() && (resource.data.ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 3. Saved Reports (/savedReports/{reportId})
+    function isValidReportStatus(s) {
+      return s in ['Draft — Unreviewed', 'AI-Assisted — Requires Human Verification', 'Prepared', 'Reviewed & Approved'];
+    }
+
+    function isValidSavedReportCreate() {
+      let d = request.resource.data;
+      return d.keys().hasAll(['ownerId', 'reportType', 'title', 'organization', 'currency', 'reviewStatus', 'createdAt'])
+        && d.keys().hasOnly(['ownerId', 'reportType', 'title', 'organization', 'currency', 'reviewStatus', 'executiveSummary', 'createdAt'])
+        && d.ownerId == request.auth.uid
+        && isValidString(d.reportType, 1, 100)
+        && isValidString(d.title, 1, 160)
+        && isValidString(d.organization, 1, 160)
+        && isValidString(d.currency, 3, 3)
+        && isValidReportStatus(d.reviewStatus)
+        && (!('executiveSummary' in d) || isValidString(d.executiveSummary, 0, 3000))
+        && d.createdAt == request.time;
+    }
+
+    match /savedReports/{reportId} {
+      allow get: if isValidId(reportId) && (isOwner(resource.data.ownerId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(reportId) && hasVerifiedEmail() && isValidSavedReportCreate();
+      allow update: if false;
+      allow delete: if isValidId(reportId) && hasVerifiedEmail() && (resource.data.ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 4. Audit Engagements (/auditEngagements/{engagementId})
+    function isValidEngagementStatus(s) {
+      return s in ['Planning', 'Fieldwork', 'Review', 'Completed'];
+    }
+
+    function isValidEngagementCreate() {
+      let d = request.resource.data;
+      return d.keys().hasAll(['ownerId', 'reference', 'clientName', 'reportingPeriodEnd', 'reportingCurrency', 'status', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['ownerId', 'reference', 'clientName', 'reportingPeriodEnd', 'reportingCurrency', 'status', 'createdAt', 'updatedAt'])
+        && d.ownerId == request.auth.uid
+        && isValidString(d.reference, 2, 64)
+        && isValidString(d.clientName, 1, 160)
+        && isValidString(d.reportingPeriodEnd, 8, 20)
+        && isValidString(d.reportingCurrency, 3, 3)
+        && d.status in ['Planning', 'Fieldwork', 'Review']
+        && d.createdAt == request.time
+        && d.updatedAt == request.time;
+    }
+
+    function isValidEngagementUpdate() {
+      let d = request.resource.data;
+      let old = resource.data;
+      return old.status != 'Completed'
+        && d.keys().hasAll(['ownerId', 'reference', 'clientName', 'reportingPeriodEnd', 'reportingCurrency', 'status', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['ownerId', 'reference', 'clientName', 'reportingPeriodEnd', 'reportingCurrency', 'status', 'createdAt', 'updatedAt'])
+        && d.ownerId == old.ownerId
+        && d.createdAt == old.createdAt
+        && isValidString(d.reference, 2, 64)
+        && isValidString(d.clientName, 1, 160)
+        && isValidString(d.reportingPeriodEnd, 8, 20)
+        && isValidString(d.reportingCurrency, 3, 3)
+        && isValidEngagementStatus(d.status)
+        && d.updatedAt == request.time;
+    }
+
+    match /auditEngagements/{engagementId} {
+      allow get: if isValidId(engagementId) && (isOwner(resource.data.ownerId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(engagementId) && hasVerifiedEmail() && isValidEngagementCreate();
+      allow update: if isValidId(engagementId) && hasVerifiedEmail() && resource.data.ownerId == request.auth.uid && isValidEngagementUpdate();
+      allow delete: if isValidId(engagementId) && hasVerifiedEmail() && resource.data.ownerId == request.auth.uid && resource.data.status != 'Completed';
+    }
+
+    // 5. Immutable Security & Audit Event Trail (/auditEvents/{eventId})
+    function isValidAuditEventCreate() {
+      let d = request.resource.data;
+      return d.keys().hasAll(['ownerId', 'action', 'detail', 'createdAt'])
+        && d.keys().hasOnly(['ownerId', 'action', 'detail', 'createdAt'])
+        && d.ownerId == request.auth.uid
+        && isValidString(d.action, 2, 100)
+        && isValidString(d.detail, 1, 500)
+        && d.createdAt == request.time;
+    }
+
+    match /auditEvents/{eventId} {
+      allow get: if isValidId(eventId) && (isOwner(resource.data.ownerId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(eventId) && hasVerifiedEmail() && isValidAuditEventCreate();
+      allow update, delete: if false;
+    }
+  }
+}

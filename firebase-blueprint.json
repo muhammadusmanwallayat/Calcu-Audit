@@ -1,0 +1,102 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile isolated to the authenticated owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "defaultCurrency": { "type": "string", "minLength": 3, "maxLength": 3 },
+        "planTier": { "type": "string", "enum": ["Free", "Pro", "Professional", "Enterprise"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "email", "defaultCurrency", "planTier", "createdAt", "updatedAt"]
+    },
+    "SavedCalculation": {
+      "title": "SavedCalculation",
+      "description": "Saved financial calculator record belonging to the user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "calculatorId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "calculatorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+        "primaryLabel": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "primaryValue": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "summary": { "type": "string", "maxLength": 1200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "calculatorId", "calculatorName", "currency", "primaryLabel", "primaryValue", "createdAt"]
+    },
+    "SavedReport": {
+      "title": "SavedReport",
+      "description": "Saved financial analysis or audit report owned by the user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reportType": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "organization": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+        "reviewStatus": { "type": "string", "enum": ["Draft — Unreviewed", "AI-Assisted — Requires Human Verification", "Prepared", "Reviewed & Approved"] },
+        "executiveSummary": { "type": "string", "maxLength": 3000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "reportType", "title", "organization", "currency", "reviewStatus", "createdAt"]
+    },
+    "AuditEngagementRecord": {
+      "title": "AuditEngagementRecord",
+      "description": "Audit engagement metadata scoped to the owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reference": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "clientName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "reportingPeriodEnd": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "reportingCurrency": { "type": "string", "minLength": 3, "maxLength": 3 },
+        "status": { "type": "string", "enum": ["Planning", "Fieldwork", "Review", "Completed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "reference", "clientName", "reportingPeriodEnd", "reportingCurrency", "status", "createdAt", "updatedAt"]
+    },
+    "AuditEventRecord": {
+      "title": "AuditEventRecord",
+      "description": "Append-only security and audit action trail log.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "detail": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "action", "detail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile isolated strictly to the owning user."
+    },
+    "/savedCalculations/{calcId}": {
+      "schema": { "$ref": "#/entities/SavedCalculation" },
+      "description": "Saved calculator outputs for the user."
+    },
+    "/savedReports/{reportId}": {
+      "schema": { "$ref": "#/entities/SavedReport" },
+      "description": "Saved financial and audit reports."
+    },
+    "/auditEngagements/{engagementId}": {
+      "schema": { "$ref": "#/entities/AuditEngagementRecord" },
+      "description": "Audit engagements owned by the authenticated auditor."
+    },
+    "/auditEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/AuditEventRecord" },
+      "description": "Immutable security and audit log records."
+    }
+  }
+}

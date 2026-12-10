@@ -1,0 +1,6 @@
+{
+  "name": "CalcuAudit",
+  "description": "CalcuAudit — Global Financial Intelligence, 24 Decimal-Safe Financial Calculators, Professional Audit Suite, Document Intelligence, and Unified Reporting Platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
